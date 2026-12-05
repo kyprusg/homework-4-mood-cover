@@ -7,10 +7,15 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.random.RandomGenerator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Выполняет Chaos Game в одном потоке и передаёт попадания в гистограмму. */
 public final class FlameRenderer {
 
+    private static final Logger LOG = LoggerFactory.getLogger(FlameRenderer.class);
+    private static final int PROGRESS_MIN_ITERATIONS = 10000;
+    private static final int PROGRESS_PARTS = 4;
     private static final int WARMUP_ITERATIONS = 20;
     private static final double START_RADIUS = 1.0;
     private static final double VIEW_RADIUS = 1.15;
@@ -24,7 +29,10 @@ public final class FlameRenderer {
         Point point = randomPoint(random);
 
         // Первая часть траектории зависит от стартовой точки и не рисуется.
-        for (int i = -WARMUP_ITERATIONS; i < config.iterationCount(); i++) {
+        int iterations = config.iterationCount();
+        int progressStep = (iterations - 1) / PROGRESS_PARTS + 1;
+        for (int i = -WARMUP_ITERATIONS; i < iterations; i++) {
+            logProgress(i, iterations, progressStep);
             var affine = affines.get(random.nextInt(affines.size()));
             point = applyVariations(affine.transform().apply(point), variations);
             if (!point.isFinite()) {
@@ -40,6 +48,13 @@ public final class FlameRenderer {
         }
 
         return histogram.toImage();
+    }
+
+    /** В длинных запусках сообщает примерно о каждой четверти выполненной работы. */
+    private static void logProgress(int completed, int total, int step) {
+        if (total >= PROGRESS_MIN_ITERATIONS && completed > 0 && completed % step == 0) {
+            LOG.info("Рендер: {} из {} итераций", completed, total);
+        }
     }
 
     /** Выбирает стартовую точку в квадрате вокруг начала координат. */

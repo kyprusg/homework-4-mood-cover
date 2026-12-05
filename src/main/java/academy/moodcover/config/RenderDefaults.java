@@ -21,6 +21,16 @@ public final class RenderDefaults {
 
     private RenderDefaults() {}
 
+    /** Возвращает исходные карты MR1, чтобы использовать их в пресете chill. */
+    static List<AffineTransform> chillTransforms() {
+        return AFFINES.stream().map(ColoredAffine::transform).toList();
+    }
+
+    /** Возвращает базовые веса вариаций для пресета chill. */
+    static List<WeightedVariation> chillVariations() {
+        return VARIATIONS;
+    }
+
     /** Собирает конфиг с геометрией MR1 и размерами из запроса пользователя. */
     public static RenderConfig create(int width, int height, int iterations) {
         return new RenderConfig(width, height, iterations, AFFINES, VARIATIONS);

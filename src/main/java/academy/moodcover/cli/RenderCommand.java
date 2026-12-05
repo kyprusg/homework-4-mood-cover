@@ -14,17 +14,20 @@ import java.util.List;
 import java.util.Random;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
 /** Принимает флаги, собирает настройки и запускает генерацию PNG. */
 @Command(
-    name = "mood-cover",
-    mixinStandardHelpOptions = true,
-    description = "Генерирует PNG-обложку методом Fractal Flame.")
+        name = "mood-cover",
+        mixinStandardHelpOptions = true,
+        description = "Генерирует PNG-обложку методом Fractal Flame.")
 public final class RenderCommand implements Callable<Integer> {
 
+    private static final Logger LOG = LoggerFactory.getLogger(RenderCommand.class);
     private static final int AFFINE_COEFFICIENTS = 6;
 
     @Option(names = "--width", description = "Ширина изображения в пикселях")
@@ -54,21 +57,27 @@ public final class RenderCommand implements Callable<Integer> {
     @Option(names = "--affine-params", description = "Аффинные карты в формате a,b,c,d,e,f;a,b,c,d,e,f")
     private @Nullable String affineParams;
 
+    @Option(names = "--preset", description = "Настроение: chill, energy, focus, party")
+    private @Nullable String preset;
+
+    @Option(names = "--palette", description = "Цвета: warm, cold, neon, pastel, mono")
+    private @Nullable String palette;
+
     /** Читает заданные источники и возвращает итоговые настройки. */
     public RenderSettings resolveSettings() throws IOException {
         var path = configPath;
         var json = path == null ? RenderOptions.empty() : JsonConfigReader.read(path);
         var cli = new RenderOptions(
-            width,
-            height,
-            iterations,
-            seed,
-            threads,
-            output,
-            null,
-            null,
-            parseFunctions(functions),
-            parseAffines(affineParams));
+                width,
+                height,
+                iterations,
+                seed,
+                threads,
+                output,
+                preset,
+                palette,
+                parseFunctions(functions),
+                parseAffines(affineParams));
         return RenderSettings.resolve(cli, json);
     }
 
@@ -84,7 +93,10 @@ public final class RenderCommand implements Callable<Integer> {
         }
 
         try {
-            var image = new FlameRenderer().render(settings.config(), new Random(settings.seed()));
+            var config = settings.config();
+            LOG.info("Начинаю рендер {}x{}, итераций: {}", config.width(), config.height(), config.iterationCount());
+            var image = new FlameRenderer().render(config, new Random(settings.seed()));
+            LOG.info("Рендер завершён, сохраняю PNG");
             PngWriter.write(image, settings.output());
             System.out.println("PNG сохранён: " + settings.output());
             return CommandLine.ExitCode.OK;
@@ -143,7 +155,7 @@ public final class RenderCommand implements Callable<Integer> {
     @SuppressWarnings("checkstyle:MagicNumber")
     private static AffineOption affineOption(double[] coefficients) {
         return new AffineOption(
-            coefficients[0], coefficients[1], coefficients[2], coefficients[3], coefficients[4], coefficients[5]);
+                coefficients[0], coefficients[1], coefficients[2], coefficients[3], coefficients[4], coefficients[5]);
     }
 
     /** Разбирает число и указывает, из какого флага оно пришло. */

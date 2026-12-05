@@ -8,16 +8,16 @@ import org.jspecify.annotations.Nullable;
 
 /** Параметры из одного источника. Пропущенные значения заполнятся при объединении настроек. */
 public record RenderOptions(
-    @Nullable Integer width,
-    @Nullable Integer height,
-    @Nullable Integer iterations,
-    @Nullable Long seed,
-    @Nullable Integer threads,
-    @Nullable String output,
-    @Nullable String preset,
-    @Nullable String palette,
-    @JsonSetter(contentNulls = Nulls.FAIL) @Nullable List<FunctionOption> functions,
-    @JsonSetter(contentNulls = Nulls.FAIL) @Nullable List<AffineOption> affineParams) {
+        @Nullable Integer width,
+        @Nullable Integer height,
+        @Nullable Integer iterations,
+        @Nullable Long seed,
+        @Nullable Integer threads,
+        @Nullable String output,
+        @Nullable String preset,
+        @Nullable String palette,
+        @JsonSetter(contentNulls = Nulls.FAIL) @Nullable List<FunctionOption> functions,
+        @JsonSetter(contentNulls = Nulls.FAIL) @Nullable List<AffineOption> affineParams) {
 
     public RenderOptions {
         functions = functions == null ? null : List.copyOf(functions);
@@ -31,14 +31,14 @@ public record RenderOptions(
 
     /** Имя вариации и её вес в одном источнике настроек. */
     public record FunctionOption(
-        @Nullable String name, @Nullable Double weight) {}
+            @Nullable String name, @Nullable Double weight) {}
 
     /** Коэффициенты одной аффинной карты в JSON-конфиге. */
     public record AffineOption(
-        @JsonProperty(required = true) double a,
-        @JsonProperty(required = true) double b,
-        @JsonProperty(required = true) double c,
-        @JsonProperty(required = true) double d,
-        @JsonProperty(required = true) double e,
-        @JsonProperty(required = true) double f) {}
+            @JsonProperty(required = true) double a,
+            @JsonProperty(required = true) double b,
+            @JsonProperty(required = true) double c,
+            @JsonProperty(required = true) double d,
+            @JsonProperty(required = true) double e,
+            @JsonProperty(required = true) double f) {}
 }

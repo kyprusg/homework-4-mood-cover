@@ -13,6 +13,7 @@ import academy.moodcover.config.RenderSettings;
 import academy.moodcover.config.WeightedVariation;
 import academy.moodcover.geometry.AffineTransform;
 import academy.moodcover.geometry.Variation;
+import java.awt.Color;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -154,14 +155,82 @@ class ConfigTest {
             """);
 
         var settings =
-            settings("--config", path.toString(), "--functions", "swirl:1.0", "--affine-params=0.5,0,-0.2,0,0.5,0");
+                settings("--config", path.toString(), "--functions", "swirl:1.0", "--affine-params=0.5,0,-0.2,0,0.5,0");
 
         assertEquals(
-            List.of(new WeightedVariation(Variation.SWIRL, 1.0)),
-            settings.config().variations());
+                List.of(new WeightedVariation(Variation.SWIRL, 1.0)),
+                settings.config().variations());
         assertEquals(
-            new AffineTransform(0.5, 0, -0.2, 0, 0.5, 0),
-            settings.config().affines().getFirst().transform());
+                new AffineTransform(0.5, 0, -0.2, 0, 0.5, 0),
+                settings.config().affines().getFirst().transform());
+    }
+
+    /** Проверяет параметры каждого встроенного настроения. */
+    @Test
+    @DisplayName("У пресетов свои размеры, веса и число итераций")
+    void presetsProvideDifferentDefaults() throws IOException {
+        var chill = settings("--preset", "chill").config();
+        var energy = settings("--preset", "energy").config();
+        var focus = settings("--preset", "focus").config();
+        var party = settings("--preset", "party").config();
+
+        assertEquals(
+                List.of(1920, 1600, 1280, 1080), List.of(chill.width(), energy.width(), focus.width(), party.width()));
+        assertEquals(
+                List.of(2500, 60000, 45000, 80000),
+                List.of(
+                        chill.iterationCount(),
+                        energy.iterationCount(),
+                        focus.iterationCount(),
+                        party.iterationCount()));
+        assertEquals(
+                List.of(Variation.SWIRL, Variation.HORSESHOE),
+                energy.variations().stream().map(WeightedVariation::variation).toList());
+        assertEquals(4, party.affines().size());
+    }
+
+    /** Проверяет, что CLI может переопределить и пресет, и палитру из JSON. */
+    @Test
+    @DisplayName("CLI переопределяет пресет и палитру, явная высота остаётся из JSON")
+    void cliOverridesPresetAndPaletteFromJson(@TempDir Path directory) throws IOException {
+        var path = Files.writeString(
+                directory.resolve("cover.json"), "{\"preset\":\"focus\",\"palette\":\"pastel\",\"height\":720}");
+
+        var fromJson = settings("--config", path.toString()).config();
+        var fromCli = settings("--config", path.toString(), "--preset", "energy", "--palette", "mono")
+                .config();
+
+        assertEquals(1280, fromJson.width());
+        assertEquals(new Color(251, 191, 212), fromJson.affines().getFirst().color());
+        assertEquals(1600, fromCli.width());
+        assertEquals(720, fromCli.height());
+        assertEquals(new Color(96, 96, 96), fromCli.affines().getFirst().color());
+    }
+
+    /** Проверяет применение собственной палитры к геометрии выбранного пресета. */
+    @Test
+    @DisplayName("Палитра меняет цвета карт, сохраняя их коэффициенты")
+    void paletteChangesOnlyColors() throws IOException {
+        var fromPreset = settings("--preset", "energy").config();
+        var recolored = settings("--preset", "energy", "--palette", "cold").config();
+
+        var original = fromPreset.affines().getFirst();
+        var changed = recolored.affines().getFirst();
+        assertEquals(new Color(255, 48, 177), original.color());
+        assertEquals(new Color(55, 121, 255), changed.color());
+        assertEquals(original.transform(), changed.transform());
+        assertEquals(fromPreset.variations(), recolored.variations());
+    }
+
+    /** Проверяет имя параметра и введённое значение в ошибке. */
+    @ParameterizedTest
+    @ValueSource(strings = {"--preset", "--palette"})
+    @DisplayName("Неизвестный вариант для {0} отклоняется")
+    void unknownMoodOptionIsRejected(String option) {
+        var error = assertThrows(IllegalArgumentException.class, () -> settings(option, "unknown"));
+
+        assertTrue(error.getMessage().contains(option));
+        assertTrue(error.getMessage().contains("unknown"));
     }
 
     /** Разбирает аргументы через тот же picocli, который используется в Main. */
