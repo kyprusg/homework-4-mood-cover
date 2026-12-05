@@ -24,6 +24,11 @@ public record RenderOptions(
         affineParams = affineParams == null ? null : List.copyOf(affineParams);
     }
 
+    /** Создаёт источник без явно заданных параметров. */
+    public static RenderOptions empty() {
+        return new RenderOptions(null, null, null, null, null, null, null, null, null, null);
+    }
+
     /** Имя вариации и её вес в одном источнике настроек. */
     public record FunctionOption(
         @Nullable String name, @Nullable Double weight) {}

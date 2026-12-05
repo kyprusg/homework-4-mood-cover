@@ -1,54 +1,157 @@
 package academy.moodcover.cli;
 
-import academy.moodcover.config.RenderDefaults;
+import academy.moodcover.config.JsonConfigReader;
+import academy.moodcover.config.RenderOptions;
+import academy.moodcover.config.RenderOptions.AffineOption;
+import academy.moodcover.config.RenderOptions.FunctionOption;
+import academy.moodcover.config.RenderSettings;
 import academy.moodcover.image.PngWriter;
 import academy.moodcover.render.FlameRenderer;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 import java.util.concurrent.Callable;
+import org.jspecify.annotations.Nullable;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
-/** Команда MR1. Собирает настройки, запускает рендер и передаёт изображение на запись. */
+/** Принимает флаги, собирает настройки и запускает генерацию PNG. */
 @Command(
-        name = "mood-cover",
-        mixinStandardHelpOptions = true,
-        description = "Генерирует PNG-обложку методом Fractal Flame.")
+    name = "mood-cover",
+    mixinStandardHelpOptions = true,
+    description = "Генерирует PNG-обложку методом Fractal Flame.")
 public final class RenderCommand implements Callable<Integer> {
 
+    private static final int AFFINE_COEFFICIENTS = 6;
+
     @Option(names = "--width", description = "Ширина изображения в пикселях")
-    private int width = 1920;
+    private @Nullable Integer width;
 
     @Option(names = "--height", description = "Высота изображения в пикселях")
-    private int height = 1080;
+    private @Nullable Integer height;
 
     @Option(names = "--iterations", description = "Число шагов после разогрева")
-    private int iterations = 2500;
+    private @Nullable Integer iterations;
 
     @Option(names = "--seed", description = "Начальное значение генератора случайных чисел")
-    private long seed = 5;
+    private @Nullable Long seed;
+
+    @Option(names = "--threads", description = "Число потоков")
+    private @Nullable Integer threads;
 
     @Option(names = "--output", description = "Путь к PNG")
-    private Path output = Path.of("result.png");
+    private @Nullable String output;
 
-    /** Преобразует входные параметры в рендер и возвращает код завершения для CLI. */
+    @Option(names = "--config", description = "Путь к JSON-конфигу")
+    private @Nullable Path configPath;
+
+    @Option(names = "--functions", description = "Вариации в формате имя:вес,имя:вес")
+    private @Nullable String functions;
+
+    @Option(names = "--affine-params", description = "Аффинные карты в формате a,b,c,d,e,f;a,b,c,d,e,f")
+    private @Nullable String affineParams;
+
+    /** Читает заданные источники и возвращает итоговые настройки. */
+    public RenderSettings resolveSettings() throws IOException {
+        var path = configPath;
+        var json = path == null ? RenderOptions.empty() : JsonConfigReader.read(path);
+        var cli = new RenderOptions(
+            width,
+            height,
+            iterations,
+            seed,
+            threads,
+            output,
+            null,
+            null,
+            parseFunctions(functions),
+            parseAffines(affineParams));
+        return RenderSettings.resolve(cli, json);
+    }
+
+    /** Запускает рендер и возвращает код завершения для CLI. */
     @Override
     public Integer call() {
+        RenderSettings settings;
         try {
-            var config = RenderDefaults.create(width, height, iterations);
-            PngWriter.validateOutput(output);
-            var image = new FlameRenderer().render(config, new Random(seed));
-            PngWriter.write(image, output);
-            System.out.println("PNG сохранён: " + output);
-            return CommandLine.ExitCode.OK;
-        } catch (IllegalArgumentException e) {
+            settings = resolveSettings();
+        } catch (IllegalArgumentException | IOException e) {
             System.err.println("Error: " + e.getMessage());
             return CommandLine.ExitCode.USAGE;
+        }
+
+        try {
+            var image = new FlameRenderer().render(settings.config(), new Random(settings.seed()));
+            PngWriter.write(image, settings.output());
+            System.out.println("PNG сохранён: " + settings.output());
+            return CommandLine.ExitCode.OK;
         } catch (IOException e) {
             System.err.println("Error: не удалось записать PNG: " + e.getMessage());
             return CommandLine.ExitCode.SOFTWARE;
+        }
+    }
+
+    /** Разбивает список на пары имени вариации и её веса. */
+    private static @Nullable List<FunctionOption> parseFunctions(@Nullable String value) {
+        if (value == null) {
+            return null;
+        }
+        if (value.isBlank()) {
+            return List.of();
+        }
+
+        var options = new ArrayList<FunctionOption>();
+        for (String item : value.split(",", -1)) {
+            var pair = item.split(":", -1);
+            if (pair.length != 2 || pair[0].isBlank()) {
+                throw new IllegalArgumentException("--functions ожидает имя:вес, получено: " + item);
+            }
+            options.add(new FunctionOption(pair[0].strip(), decimal("--functions", pair[1])));
+        }
+        return options;
+    }
+
+    /** Разбивает список на карты и читает шесть коэффициентов каждой карты. */
+    private static @Nullable List<AffineOption> parseAffines(@Nullable String value) {
+        if (value == null) {
+            return null;
+        }
+        if (value.isBlank()) {
+            return List.of();
+        }
+
+        var options = new ArrayList<AffineOption>();
+        for (String item : value.split(";", -1)) {
+            var parts = item.split(",", -1);
+            if (parts.length != AFFINE_COEFFICIENTS) {
+                throw new IllegalArgumentException("--affine-params ожидает шесть коэффициентов на карту: " + item);
+            }
+
+            var coefficients = new double[AFFINE_COEFFICIENTS];
+            for (int i = 0; i < coefficients.length; i++) {
+                coefficients[i] = decimal("--affine-params", parts[i]);
+            }
+            options.add(affineOption(coefficients));
+        }
+        return options;
+    }
+
+    /** Сохраняет порядок коэффициентов a, b, c, d, e, f. */
+    @SuppressWarnings("checkstyle:MagicNumber")
+    private static AffineOption affineOption(double[] coefficients) {
+        return new AffineOption(
+            coefficients[0], coefficients[1], coefficients[2], coefficients[3], coefficients[4], coefficients[5]);
+    }
+
+    /** Разбирает число и указывает, из какого флага оно пришло. */
+    private static double decimal(String option, String value) {
+        try {
+            return Double.parseDouble(value.strip());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(option + ": ожидается число, получено: " + value, e);
         }
     }
 }
