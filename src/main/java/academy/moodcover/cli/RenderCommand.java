@@ -13,9 +13,9 @@ import picocli.CommandLine.Option;
 
 /** Команда MR1. Собирает настройки, запускает рендер и передаёт изображение на запись. */
 @Command(
-    name = "mood-cover",
-    mixinStandardHelpOptions = true,
-    description = "Генерирует PNG-обложку методом Fractal Flame.")
+        name = "mood-cover",
+        mixinStandardHelpOptions = true,
+        description = "Генерирует PNG-обложку методом Fractal Flame.")
 public final class RenderCommand implements Callable<Integer> {
 
     @Option(names = "--width", description = "Ширина изображения в пикселях")

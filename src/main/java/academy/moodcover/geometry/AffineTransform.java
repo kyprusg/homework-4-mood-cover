@@ -5,11 +5,11 @@ public record AffineTransform(double a, double b, double c, double d, double e, 
 
     public AffineTransform {
         if (!Double.isFinite(a)
-            || !Double.isFinite(b)
-            || !Double.isFinite(c)
-            || !Double.isFinite(d)
-            || !Double.isFinite(e)
-            || !Double.isFinite(f)) {
+                || !Double.isFinite(b)
+                || !Double.isFinite(c)
+                || !Double.isFinite(d)
+                || !Double.isFinite(e)
+                || !Double.isFinite(f)) {
             throw new IllegalArgumentException("Коэффициенты аффинного преобразования должны быть конечными");
         }
     }

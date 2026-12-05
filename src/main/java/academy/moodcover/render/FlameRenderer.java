@@ -45,7 +45,7 @@ public final class FlameRenderer {
     /** Выбирает стартовую точку в квадрате вокруг начала координат. */
     private static Point randomPoint(RandomGenerator random) {
         return new Point(
-            random.nextDouble(-START_RADIUS, START_RADIUS), random.nextDouble(-START_RADIUS, START_RADIUS));
+                random.nextDouble(-START_RADIUS, START_RADIUS), random.nextDouble(-START_RADIUS, START_RADIUS));
     }
 
     /** Приводит веса к сумме около единицы. Деление на максимум защищает промежуточную сумму от переполнения. */

@@ -4,7 +4,7 @@ import java.util.List;
 
 /** Настройки рендера, проверенные до выделения буфера и генерации точек. */
 public record RenderConfig(
-    int width, int height, int iterationCount, List<ColoredAffine> affines, List<WeightedVariation> variations) {
+        int width, int height, int iterationCount, List<ColoredAffine> affines, List<WeightedVariation> variations) {
 
     public RenderConfig {
         if (width <= 0 || height <= 0 || iterationCount <= 0) {

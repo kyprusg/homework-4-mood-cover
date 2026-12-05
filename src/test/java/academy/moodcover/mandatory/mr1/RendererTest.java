@@ -69,11 +69,11 @@ class RendererTest {
     void pngIsCreatedWithConfiguredSize(@TempDir Path directory) throws IOException {
         var output = directory.resolve("cover.png");
         var result = CliRunner.run(
-            "--width", Integer.toString(WIDTH),
-            "--height", Integer.toString(HEIGHT),
-            "--iterations", Integer.toString(ITERATIONS),
-            "--seed", "42",
-            "--output", output.toString());
+                "--width", Integer.toString(WIDTH),
+                "--height", Integer.toString(HEIGHT),
+                "--iterations", Integer.toString(ITERATIONS),
+                "--seed", "42",
+                "--output", output.toString());
 
         assertEquals(0, result.exitCode(), result::toString);
         assertTrue(Files.size(output) > 0);
@@ -91,7 +91,7 @@ class RendererTest {
         var renderer = new FlameRenderer();
         var config = RenderDefaults.create(WIDTH, HEIGHT, ITERATIONS);
         assertArrayEquals(
-            pixels(renderer.render(config, new Random(42))), pixels(renderer.render(config, new Random(42))));
+                pixels(renderer.render(config, new Random(42))), pixels(renderer.render(config, new Random(42))));
     }
 
     /** Проверяет, что смена seed меняет пиксели на известном конфиге. */
@@ -101,7 +101,7 @@ class RendererTest {
         var renderer = new FlameRenderer();
         var config = RenderDefaults.create(WIDTH, HEIGHT, ITERATIONS);
         assertFalse(Arrays.equals(
-            pixels(renderer.render(config, new Random(42))), pixels(renderer.render(config, new Random(43)))));
+                pixels(renderer.render(config, new Random(42))), pixels(renderer.render(config, new Random(43)))));
     }
 
     /** Проверяет инварианты конфигурации и весов напрямую. */
@@ -112,11 +112,11 @@ class RendererTest {
         assertThrows(IllegalArgumentException.class, () -> RenderDefaults.create(WIDTH, -1, ITERATIONS));
         assertThrows(IllegalArgumentException.class, () -> RenderDefaults.create(WIDTH, HEIGHT, 0));
         assertThrows(
-            IllegalArgumentException.class,
-            () -> new RenderConfig(WIDTH, HEIGHT, ITERATIONS, List.of(), valid.variations()));
+                IllegalArgumentException.class,
+                () -> new RenderConfig(WIDTH, HEIGHT, ITERATIONS, List.of(), valid.variations()));
         assertThrows(
-            IllegalArgumentException.class,
-            () -> new RenderConfig(WIDTH, HEIGHT, ITERATIONS, valid.affines(), List.of()));
+                IllegalArgumentException.class,
+                () -> new RenderConfig(WIDTH, HEIGHT, ITERATIONS, valid.affines(), List.of()));
         assertThrows(IllegalArgumentException.class, () -> new WeightedVariation(Variation.SWIRL, 0));
         assertThrows(IllegalArgumentException.class, () -> new WeightedVariation(Variation.SWIRL, Double.NaN));
     }
