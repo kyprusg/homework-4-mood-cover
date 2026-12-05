@@ -3,8 +3,9 @@ package academy.moodcover.mandatory.mr1;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import academy.moodcover.config.RenderConfig;
 import academy.moodcover.config.RenderDefaults;
@@ -13,13 +14,18 @@ import academy.moodcover.geometry.AffineTransform;
 import academy.moodcover.geometry.Point;
 import academy.moodcover.geometry.Variation;
 import academy.moodcover.render.FlameRenderer;
+import academy.moodcover.support.CliRunner;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
-import org.junit.jupiter.api.Disabled;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Обязательные тесты однопоточного рендера и проверки его входных параметров. */
 @DisplayName("MR1. Рендерер")
@@ -57,11 +63,25 @@ class RendererTest {
         assertEquals(origin, Variation.HORSESHOE.apply(origin));
     }
 
+    /** Запускает CLI и проверяет декодируемый цветной PNG заданного размера. */
     @Test
-    @Disabled("MR1: реализуй тест и удали эту строку")
     @DisplayName("PNG создаётся, не пуст и совпадает по размеру с конфигом")
-    void pngIsCreatedWithConfiguredSize() {
-        fail("Тест не реализован");
+    void pngIsCreatedWithConfiguredSize(@TempDir Path directory) throws IOException {
+        var output = directory.resolve("cover.png");
+        var result = CliRunner.run(
+            "--width", Integer.toString(WIDTH),
+            "--height", Integer.toString(HEIGHT),
+            "--iterations", Integer.toString(ITERATIONS),
+            "--seed", "42",
+            "--output", output.toString());
+
+        assertEquals(0, result.exitCode(), result::toString);
+        assertTrue(Files.size(output) > 0);
+        var image = ImageIO.read(output.toFile());
+        assertNotNull(image);
+        assertEquals(WIDTH, image.getWidth());
+        assertEquals(HEIGHT, image.getHeight());
+        assertTrue(Arrays.stream(pixels(image)).anyMatch(RendererTest::hasColor), "Ожидается цветной пиксель");
     }
 
     /** Сравнивает все пиксели двух запусков с одинаковым seed. */
@@ -101,6 +121,17 @@ class RendererTest {
         assertThrows(IllegalArgumentException.class, () -> new WeightedVariation(Variation.SWIRL, Double.NaN));
     }
 
+    /** Проверяет, что CLI отклоняет неправильное расширение и не создаёт файл. */
+    @Test
+    void rejectsOutputWithoutPngExtension(@TempDir Path directory) {
+        var output = directory.resolve("cover.jpg");
+        var result = CliRunner.run("--output", output.toString());
+
+        assertEquals(2, result.exitCode(), result::toString);
+        assertTrue(result.stderr().contains(".png"), result::toString);
+        assertFalse(Files.exists(output));
+    }
+
     /** Сравнивает координаты с допуском для арифметики double. */
     private static void assertPoint(double x, double y, Point actual) {
         assertEquals(x, actual.x(), EPSILON);
@@ -111,5 +142,13 @@ class RendererTest {
     private static int[] pixels(BufferedImage image) {
         int width = image.getWidth();
         return image.getRGB(0, 0, width, image.getHeight(), null, 0, width);
+    }
+
+    /** Отличает цветной пиксель от чёрного, белого и оттенков серого. */
+    private static boolean hasColor(int rgb) {
+        int r = (rgb >> 16) & 255;
+        int g = (rgb >> 8) & 255;
+        int b = rgb & 255;
+        return r != g || g != b;
     }
 }
