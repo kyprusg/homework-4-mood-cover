@@ -38,7 +38,7 @@ public final class FlameRenderer {
 
     /** Строит обложку. Benchmark отключает сообщения внутри цикла на время замера. */
     public BufferedImage render(RenderConfig config, long seed, int threads, boolean reportProgress)
-        throws InterruptedException {
+            throws InterruptedException {
         if (threads <= 0) {
             throw new IllegalArgumentException("--threads должен быть больше 0");
         }
@@ -47,7 +47,7 @@ public final class FlameRenderer {
         if (workers == 1) {
             try {
                 return sample(config, new Random(seed), config.iterationCount(), reportProgress)
-                    .toImage();
+                        .toImage();
             } catch (CancellationException e) {
                 throw new InterruptedException(e.getMessage());
             }
@@ -82,7 +82,7 @@ public final class FlameRenderer {
 
     /** Считает независимую траекторию и записывает результат в локальную гистограмму. */
     private static PixelHistogram sample(
-        RenderConfig config, RandomGenerator random, int iterations, boolean reportProgress) {
+            RenderConfig config, RandomGenerator random, int iterations, boolean reportProgress) {
         var histogram = new PixelHistogram(config.width(), config.height());
         var variations = normalizedVariations(config.variations());
         var affines = config.affines();
@@ -125,7 +125,7 @@ public final class FlameRenderer {
     /** Выбирает стартовую точку в квадрате вокруг начала координат. */
     private static Point randomPoint(RandomGenerator random) {
         return new Point(
-            random.nextDouble(-START_RADIUS, START_RADIUS), random.nextDouble(-START_RADIUS, START_RADIUS));
+                random.nextDouble(-START_RADIUS, START_RADIUS), random.nextDouble(-START_RADIUS, START_RADIUS));
     }
 
     /** Приводит веса к сумме около единицы. Деление на максимум защищает промежуточную сумму от переполнения. */

@@ -21,9 +21,10 @@ import picocli.CommandLine.Option;
 
 /** Принимает флаги, собирает настройки и запускает генерацию PNG. */
 @Command(
-    name = "mood-cover",
-    mixinStandardHelpOptions = true,
-    description = "Генерирует PNG-обложку методом Fractal Flame.")
+        name = "mood-cover",
+        mixinStandardHelpOptions = true,
+        subcommands = BenchmarkCommand.class,
+        description = "Генерирует PNG-обложку методом Fractal Flame.")
 public final class RenderCommand implements Callable<Integer> {
 
     private static final Logger LOG = LoggerFactory.getLogger(RenderCommand.class);
@@ -67,16 +68,16 @@ public final class RenderCommand implements Callable<Integer> {
         var path = configPath;
         var json = path == null ? RenderOptions.empty() : JsonConfigReader.read(path);
         var cli = new RenderOptions(
-            width,
-            height,
-            iterations,
-            seed,
-            threads,
-            output,
-            preset,
-            palette,
-            parseFunctions(functions),
-            parseAffines(affineParams));
+                width,
+                height,
+                iterations,
+                seed,
+                threads,
+                output,
+                preset,
+                palette,
+                parseFunctions(functions),
+                parseAffines(affineParams));
         return RenderSettings.resolve(cli, json);
     }
 
@@ -161,7 +162,7 @@ public final class RenderCommand implements Callable<Integer> {
     @SuppressWarnings("checkstyle:MagicNumber")
     private static AffineOption affineOption(double[] coefficients) {
         return new AffineOption(
-            coefficients[0], coefficients[1], coefficients[2], coefficients[3], coefficients[4], coefficients[5]);
+                coefficients[0], coefficients[1], coefficients[2], coefficients[3], coefficients[4], coefficients[5]);
     }
 
     /** Разбирает число и указывает, из какого флага оно пришло. */
