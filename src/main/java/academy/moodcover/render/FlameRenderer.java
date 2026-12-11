@@ -6,11 +6,17 @@ import academy.moodcover.geometry.Point;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
+import java.util.SplittableRandom;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
 import java.util.random.RandomGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Выполняет Chaos Game в одном потоке и передаёт попадания в гистограмму. */
+/** Строит локальные траектории Chaos Game и собирает их попадания в изображение. */
 public final class FlameRenderer {
 
     private static final Logger LOG = LoggerFactory.getLogger(FlameRenderer.class);
@@ -22,6 +28,61 @@ public final class FlameRenderer {
 
     /** Генерирует изображение из конфига и переданного генератора случайных чисел. */
     public BufferedImage render(RenderConfig config, RandomGenerator random) {
+        return sample(config, random, config.iterationCount(), true).toImage();
+    }
+
+    /** Запускает рендер с заданными seed и числом потоков. */
+    public BufferedImage render(RenderConfig config, long seed, int threads) throws InterruptedException {
+        return render(config, seed, threads, true);
+    }
+
+    /** Строит обложку. Benchmark отключает сообщения внутри цикла на время замера. */
+    public BufferedImage render(RenderConfig config, long seed, int threads, boolean reportProgress)
+        throws InterruptedException {
+        if (threads <= 0) {
+            throw new IllegalArgumentException("--threads должен быть больше 0");
+        }
+
+        int workers = Math.min(threads, config.iterationCount());
+        if (workers == 1) {
+            try {
+                return sample(config, new Random(seed), config.iterationCount(), reportProgress)
+                    .toImage();
+            } catch (CancellationException e) {
+                throw new InterruptedException(e.getMessage());
+            }
+        }
+
+        var tasks = createTasks(config, seed, workers);
+        try (var executor = Executors.newFixedThreadPool(workers)) {
+            var results = executor.invokeAll(tasks);
+            var merged = results.getFirst().get();
+            for (int i = 1; i < results.size(); i++) {
+                merged.merge(results.get(i).get());
+            }
+            return merged.toImage();
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("Ошибка в потоке рендера", e.getCause());
+        }
+    }
+
+    /** Делит итерации без потерь и заранее назначает каждой задаче собственный генератор. */
+    private static List<Callable<PixelHistogram>> createTasks(RenderConfig config, long seed, int workers) {
+        var seedSource = new SplittableRandom(seed);
+        var tasks = new ArrayList<Callable<PixelHistogram>>(workers);
+        int base = config.iterationCount() / workers;
+        int remainder = config.iterationCount() % workers;
+        for (int i = 0; i < workers; i++) {
+            int iterations = base + (i < remainder ? 1 : 0);
+            var random = seedSource.split();
+            tasks.add(() -> sample(config, random, iterations, false));
+        }
+        return tasks;
+    }
+
+    /** Считает независимую траекторию и записывает результат в локальную гистограмму. */
+    private static PixelHistogram sample(
+        RenderConfig config, RandomGenerator random, int iterations, boolean reportProgress) {
         var histogram = new PixelHistogram(config.width(), config.height());
         var variations = normalizedVariations(config.variations());
         var affines = config.affines();
@@ -29,10 +90,14 @@ public final class FlameRenderer {
         Point point = randomPoint(random);
 
         // Первая часть траектории зависит от стартовой точки и не рисуется.
-        int iterations = config.iterationCount();
         int progressStep = (iterations - 1) / PROGRESS_PARTS + 1;
         for (int i = -WARMUP_ITERATIONS; i < iterations; i++) {
-            logProgress(i, iterations, progressStep);
+            if (Thread.currentThread().isInterrupted()) {
+                throw new CancellationException("Рендер прерван");
+            }
+            if (reportProgress) {
+                logProgress(i, iterations, progressStep);
+            }
             var affine = affines.get(random.nextInt(affines.size()));
             point = applyVariations(affine.transform().apply(point), variations);
             if (!point.isFinite()) {
@@ -47,7 +112,7 @@ public final class FlameRenderer {
             }
         }
 
-        return histogram.toImage();
+        return histogram;
     }
 
     /** В длинных запусках сообщает примерно о каждой четверти выполненной работы. */
@@ -60,7 +125,7 @@ public final class FlameRenderer {
     /** Выбирает стартовую точку в квадрате вокруг начала координат. */
     private static Point randomPoint(RandomGenerator random) {
         return new Point(
-                random.nextDouble(-START_RADIUS, START_RADIUS), random.nextDouble(-START_RADIUS, START_RADIUS));
+            random.nextDouble(-START_RADIUS, START_RADIUS), random.nextDouble(-START_RADIUS, START_RADIUS));
     }
 
     /** Приводит веса к сумме около единицы. Деление на максимум защищает промежуточную сумму от переполнения. */

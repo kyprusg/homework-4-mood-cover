@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -22,9 +21,9 @@ import picocli.CommandLine.Option;
 
 /** Принимает флаги, собирает настройки и запускает генерацию PNG. */
 @Command(
-        name = "mood-cover",
-        mixinStandardHelpOptions = true,
-        description = "Генерирует PNG-обложку методом Fractal Flame.")
+    name = "mood-cover",
+    mixinStandardHelpOptions = true,
+    description = "Генерирует PNG-обложку методом Fractal Flame.")
 public final class RenderCommand implements Callable<Integer> {
 
     private static final Logger LOG = LoggerFactory.getLogger(RenderCommand.class);
@@ -68,16 +67,16 @@ public final class RenderCommand implements Callable<Integer> {
         var path = configPath;
         var json = path == null ? RenderOptions.empty() : JsonConfigReader.read(path);
         var cli = new RenderOptions(
-                width,
-                height,
-                iterations,
-                seed,
-                threads,
-                output,
-                preset,
-                palette,
-                parseFunctions(functions),
-                parseAffines(affineParams));
+            width,
+            height,
+            iterations,
+            seed,
+            threads,
+            output,
+            preset,
+            palette,
+            parseFunctions(functions),
+            parseAffines(affineParams));
         return RenderSettings.resolve(cli, json);
     }
 
@@ -95,11 +94,18 @@ public final class RenderCommand implements Callable<Integer> {
         try {
             var config = settings.config();
             LOG.info("Начинаю рендер {}x{}, итераций: {}", config.width(), config.height(), config.iterationCount());
-            var image = new FlameRenderer().render(config, new Random(settings.seed()));
+            var image = new FlameRenderer().render(config, settings.seed(), settings.threads());
             LOG.info("Рендер завершён, сохраняю PNG");
             PngWriter.write(image, settings.output());
             System.out.println("PNG сохранён: " + settings.output());
             return CommandLine.ExitCode.OK;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            System.err.println("Error: рендер прерван");
+            return CommandLine.ExitCode.SOFTWARE;
+        } catch (IllegalStateException e) {
+            System.err.println("Error: " + e.getMessage());
+            return CommandLine.ExitCode.SOFTWARE;
         } catch (IOException e) {
             System.err.println("Error: не удалось записать PNG: " + e.getMessage());
             return CommandLine.ExitCode.SOFTWARE;
@@ -155,7 +161,7 @@ public final class RenderCommand implements Callable<Integer> {
     @SuppressWarnings("checkstyle:MagicNumber")
     private static AffineOption affineOption(double[] coefficients) {
         return new AffineOption(
-                coefficients[0], coefficients[1], coefficients[2], coefficients[3], coefficients[4], coefficients[5]);
+            coefficients[0], coefficients[1], coefficients[2], coefficients[3], coefficients[4], coefficients[5]);
     }
 
     /** Разбирает число и указывает, из какого флага оно пришло. */
